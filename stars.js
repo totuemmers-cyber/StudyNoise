@@ -5,11 +5,10 @@
 // motion rather than a busy meteor shower. Honours prefers-reduced-motion by
 // rendering a single static field with no animation.
 //
-// The page is typically left open for hours, and ANY running animation makes
-// the browser redraw it (blurred card included) on every frame. So once nobody
-// has touched the page for a while, all decorative motion comes to rest — the
-// stars here, and the CSS animations through the `is-resting` class — and it
-// picks up where it left off at the next sign of life.
+// The page is typically left open for hours, and a running animation makes the
+// browser redraw it on every frame. So once nobody has touched the page for a
+// while, the sky comes to rest, and it picks up where it left off at the next
+// sign of life. Nothing else on the page moves by itself.
 
 (function () {
   "use strict";
@@ -116,7 +115,6 @@
     const idle = t - lastActivity > REST_AFTER_MS;
     if (idle && !shooting.length) {
       resting = true;
-      document.body.classList.add("is-resting");
       return;
     }
 
@@ -170,7 +168,6 @@
     lastActivity = performance.now();
     if (!resting) return;
     resting = false;
-    document.body.classList.remove("is-resting");
     requestAnimationFrame(frame);
   }
 

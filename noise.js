@@ -42,7 +42,7 @@
   const STORE_KEY = "studynoise"; // localStorage key for persisted settings
   const WORKLET_FILES = ["noise-dsp.js", "noise-worklet.js"]; // in loading order
   const WORKLET_WAIT_MS = 2000; // start without the worklet if it takes longer
-  const NOTICE_STALLED = "Paused by your device — tap anywhere to resume.";
+  const NOTICE_STALLED = "Paused by your device. Tap to resume.";
   // Android only shows lock-screen controls for (and reliably keeps alive) pages
   // that are playing a media element; see the "media anchor" section.
   const USE_ANCHOR =
@@ -74,7 +74,8 @@
   const babbleToggleLabel = document.querySelector(".toggle");
   const timerSelect = document.getElementById("timer");
   const timerDisplay = document.getElementById("timer-remaining");
-  const notice = document.getElementById("notice");
+  const status = document.getElementById("status");
+  const firstHint = status.textContent;
 
   // Sliders hold a POSITION; the gain is its square. Loudness follows the
   // logarithm of gain, so a slider wired straight to gain spends its whole top
@@ -104,10 +105,17 @@
   );
   quiet(workletUrl); // a failure is dealt with in loadWorklet()
 
+  // Tell the stylesheet how far a slider's track is filled.
+  function paintSlider(slider) {
+    const min = parseFloat(slider.min);
+    const position = (parseFloat(slider.value) - min) / (parseFloat(slider.max) - min);
+    slider.style.setProperty("--pos", position.toFixed(3));
+  }
+
   // --- Track cards ---------------------------------------------------------
   // Each card is a toggle button plus a level slider that takes the place of
   // the description line while the track is in the mix.
-  const cards = new Map(); // type -> { card, button, level, name }
+  const cards = new Map(); // type -> { card, button, level, name, colour }
   document.querySelectorAll(".noise").forEach((card) => {
     const type = card.dataset.type;
     const button = card.querySelector(".noise-btn");
@@ -115,7 +123,7 @@
 
     const level = document.createElement("input");
     level.type = "range";
-    level.className = "level";
+    level.className = "slider level";
     level.min = "0.1";
     level.max = "1";
     level.step = "0.01";
@@ -124,7 +132,8 @@
     level.title = name + " level";
     level.setAttribute("aria-label", name + " level");
     card.appendChild(level);
-    cards.set(type, { card, button, level, name });
+    const colour = getComputedStyle(card).getPropertyValue("--accent").trim();
+    cards.set(type, { card, button, level, name, colour });
 
     button.addEventListener("click", () => {
       // While the system has the audio paused, a tap on a lit card means
@@ -137,6 +146,7 @@
     });
 
     level.addEventListener("input", () => {
+      paintSlider(level);
       const node = active.get(type);
       if (node) {
         node.level.gain.setTargetAtTime(
@@ -204,6 +214,8 @@
     if (Array.isArray(s.mix)) lastMix = s.mix.filter((t) => cards.has(t));
   }
   loadSettings();
+  paintSlider(volumeSlider);
+  cards.forEach((c) => paintSlider(c.level));
 
   // --- Audio graph ---------------------------------------------------------
 
@@ -517,11 +529,33 @@
         ? "Play " + mixName(lastMix)
         : "Pick a sound first";
 
+    // The horizon glows in the colours of the mix. It keeps the last ones when
+    // the sound stops, so that they can fade out.
+    document.body.classList.toggle("is-playing", playing);
+    if (playing) {
+      const colours = Array.from(wanted, (type) => cards.get(type).colour);
+      if (colours.length === 1) colours.push(colours[0]);
+      document.body.style.setProperty(
+        "--mix",
+        "linear-gradient(90deg, " + colours.join(", ") + ")"
+      );
+    }
+    refreshStatus();
+
     // The babble toggle only affects Speech Masking, so dim and disable it
     // while a mix without that track is playing.
     const relevant = !playing || wanted.has("speech");
     babbleToggle.disabled = !relevant;
     babbleToggleLabel.classList.toggle("is-disabled", !relevant);
+  }
+
+  // The line in the dock: what is playing, or what a tap would do.
+  function refreshStatus() {
+    let text = firstHint;
+    if (stalled) text = NOTICE_STALLED;
+    else if (wanted.size) text = mixName(Array.from(wanted));
+    else if (lastMix.length) text = "Last mix: " + mixName(lastMix);
+    if (status.textContent !== text) status.textContent = text;
   }
 
   playButton.addEventListener("click", () => {
@@ -534,6 +568,7 @@
   });
 
   volumeSlider.addEventListener("input", () => {
+    paintSlider(volumeSlider);
     updateMasterGain(); // glides to the new level, so no zipper noise
     saveSettings();
   });
@@ -554,8 +589,8 @@
   // A phone can pause the audio underneath us — a call, another app taking the
   // audio session, the screen locking — which leaves the context "suspended"
   // (or, on iOS, "interrupted") while the mix is still switched on. Say so
-  // instead of showing cards that pulse in silence, and resume when the page
-  // comes back or on the next tap anywhere.
+  // instead of showing a mix that looks as if it were playing, and resume when
+  // the page comes back or on the next tap anywhere.
   function scheduleStallCheck() {
     if (stallTimer) clearTimeout(stallTimer);
     // Debounced: a context is briefly "suspended" on every normal start too.
@@ -568,7 +603,7 @@
     if (now === stalled) return;
     stalled = now;
     document.body.classList.toggle("is-stalled", stalled);
-    notice.textContent = stalled ? NOTICE_STALLED : "";
+    refreshStatus();
     updateMediaSession();
   }
 

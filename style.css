@@ -1,11 +1,15 @@
+/* Night sky, quiet controls. The only colour comes from the sounds: each has its
+   own --accent, and the horizon glows in the colours of whatever is playing. */
 :root {
-  --bg-0: #0b0b12;
-  --bg-1: #14141f;
-  --text: #f2f2f8;
-  --muted: #9494ab;
-  --card: rgba(255, 255, 255, 0.04);
-  --card-border: rgba(255, 255, 255, 0.08);
-  --accent: #7c6cff;
+  color-scheme: dark;
+  --sky: #0a0e18;
+  --horizon: #151d30;
+  --text: #eef1f8;
+  --muted: #a0a9be;
+  --surface: #161c2a; /* opaque: a star behind a card looks like a speck of dirt */
+  --surface-hover: #1d2436;
+  --line: rgba(255, 255, 255, 0.09);
+  --accent: var(--text);
 }
 
 * {
@@ -14,7 +18,8 @@
 
 html {
   height: 100%;
-  scroll-padding-bottom: 7rem; /* keep a focused card clear of the dock */
+  background: var(--sky);
+  scroll-padding-bottom: 9rem; /* keep a focused card clear of the dock */
 }
 
 body {
@@ -22,214 +27,183 @@ body {
   min-height: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr); /* never wider than the screen */
-  place-items: center;
-  padding: 2rem 1rem;
+  align-items: center;
+  justify-items: center;
+  padding: 1.75rem 1rem 0.5rem;
   color: var(--text);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+  font: 1rem/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     sans-serif;
-  background: var(--bg-0);
-  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Ambient falling-stars canvas, behind the card. */
+/* The sky. Nothing in the background is blurred or animated by CSS: this page
+   stays open for hours, and that would have it redrawn all the time. */
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+}
+
+body::before {
+  background: linear-gradient(var(--sky) 35%, var(--horizon));
+}
+
+/* The glow on the horizon; noise.js sets --mix to the colours of the mix. */
+body::after {
+  background: var(--mix, none);
+  -webkit-mask-image: radial-gradient(75% 60% at 50% 100%, #000, transparent);
+  mask-image: radial-gradient(75% 60% at 50% 100%, #000, transparent);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+.is-playing::after {
+  opacity: 0.3;
+}
+
+.is-stalled::after {
+  opacity: 0.08;
+}
+
 #stars {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
   z-index: -1;
   pointer-events: none;
 }
 
-/* Soft drifting colour aura behind everything. */
-body::before {
-  content: "";
-  position: fixed;
-  inset: -25%;
-  z-index: -2;
-  background:
-    radial-gradient(40% 40% at 20% 25%, rgba(124, 108, 255, 0.25), transparent 70%),
-    radial-gradient(45% 45% at 80% 20%, rgba(255, 110, 196, 0.18), transparent 70%),
-    radial-gradient(50% 50% at 70% 85%, rgba(110, 200, 255, 0.16), transparent 70%),
-    radial-gradient(45% 45% at 25% 80%, rgba(109, 223, 156, 0.14), transparent 70%);
-  filter: blur(20px);
-  animation: drift 22s ease-in-out infinite alternate;
-}
-
-@keyframes drift {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(2%, -2%, 0) scale(1.08); }
-  100% { transform: translate3d(-2%, 2%, 0) scale(1.04); }
-}
-
 .app {
   width: 100%;
-  max-width: 540px;
-  padding: 2.4rem 2rem 2rem;
-  text-align: center;
-  border-radius: 28px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
-  border: 1px solid var(--card-border);
-  box-shadow:
-    0 30px 80px -20px rgba(0, 0, 0, 0.7),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  max-width: 34rem;
 }
 
 h1 {
   margin: 0;
-  font-size: clamp(2.2rem, 6vw, 2.9rem);
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  background: linear-gradient(120deg, #ffffff 0%, #c7c2ff 45%, #8a7bff 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  font-size: clamp(1.75rem, 1.4rem + 1.6vw, 2.5rem);
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
 }
 
 .tagline {
-  margin: 0.6rem auto 0;
-  max-width: 34ch;
-  font-size: 0.95rem;
-  line-height: 1.5;
+  margin: 0.35rem 0 0;
   color: var(--muted);
 }
 
-.group {
-  margin: 1.6rem 0 0.7rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--muted);
-  text-align: left;
-}
-
-.group:first-of-type {
-  margin-top: 0.4rem;
+h2 {
+  margin: 1.5rem 0 0.6rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
 }
 
 .noises {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 0.7rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
 }
 
-/* A track card: a toggle button, plus a level slider (added by noise.js) that
-   takes the place of the description line while the track is in the mix. */
+.noises.pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* --- Sound cards ---------------------------------------------------------
+   A toggle button, plus a level slider (added by noise.js) that takes the
+   place of the description line while the sound is in the mix. */
 .noise {
   position: relative;
-  border: 1px solid var(--card-border);
-  border-radius: 18px;
-  background: var(--card);
-  color: var(--text);
-  overflow: hidden;
-  transition: transform 0.18s ease, border-color 0.18s ease,
-    background 0.18s ease, box-shadow 0.18s ease;
-}
-
-.noise:hover {
-  transform: translateY(-3px);
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.12s ease;
 }
 
 .noise:has(.noise-btn:active) {
-  transform: translateY(-1px) scale(0.99);
+  transform: scale(0.975);
 }
 
 .noise-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.55rem;
+  position: relative;
+  display: block;
   width: 100%;
-  padding: 1.25rem 0.6rem 1.1rem;
+  padding: 0.8rem 0.75rem 0.7rem;
   border: 0;
   border-radius: inherit;
   background: none;
   color: inherit;
   font: inherit;
+  text-align: left;
   cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
 }
 
-.noise-btn:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 75%, #fff);
-  outline-offset: -3px;
+.glyph {
+  display: block;
+  width: 4.375rem;
+  height: 1.875rem;
+  margin-bottom: 0.65rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.noise.playing {
-  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent),
-    0 12px 30px -12px var(--accent);
+.glyph .area {
+  fill: var(--accent);
+  stroke: none;
+  opacity: 0.14;
 }
 
-.swatch {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.12) inset,
-    0 8px 22px -6px var(--accent);
-  transition: transform 0.25s ease;
+.glyph .area-line {
+  stroke-width: 1;
+  opacity: 0.35;
 }
 
-.noise:hover .swatch {
-  transform: scale(1.06);
+.glyph .faint {
+  opacity: 0.5;
 }
 
-.noise.playing .swatch {
-  animation: pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%, 100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset,
-      0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
-  }
-  50% {
-    transform: scale(1.1);
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12) inset,
-      0 0 0 14px color-mix(in srgb, var(--accent) 0%, transparent);
-  }
+.label,
+.desc {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .label {
-  font-weight: 650;
-  font-size: 0.98rem;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  letter-spacing: -0.015em;
 }
 
 .desc {
-  font-size: 0.72rem;
-  line-height: 1.2;
+  font-size: 0.8125rem;
+  line-height: 1.5;
   color: var(--muted);
 }
 
-.desc-note {
-  display: block;
-  margin-top: 0.15rem;
+.needs-headphones {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.7rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
 }
 
-/* The level slider sits over the description's slot, so a card keeps its size
-   when it starts playing. Tall enough to grab with a thumb. */
+.noise.playing {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+
+.noise.playing .desc,
 .level {
-  position: absolute;
-  left: 0.9rem;
-  bottom: 0.45rem;
-  width: calc(100% - 1.8rem);
-  height: 28px;
-  margin: 0;
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent;
-  cursor: pointer;
   visibility: hidden;
 }
 
@@ -237,131 +211,173 @@ h1 {
   visibility: visible;
 }
 
-.noise.playing .desc {
-  visibility: hidden;
+/* Taller than the line it covers, so that it can be grabbed with a thumb. */
+.level {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.2rem;
+  width: calc(100% - 1.5rem);
+  height: 2rem;
 }
 
-.level::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
+/* The system has paused the audio under a mix that is still switched on. */
+.is-stalled .noise.playing {
+  opacity: 0.6;
 }
 
-.level::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -5px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
-}
-
-.level::-moz-range-track {
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-}
-
-.level::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border: none;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent);
-}
-
-.level:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 75%, #fff);
-  outline-offset: -2px;
-  border-radius: 8px;
-}
-
-/* Per-noise accent colours drive swatch, glow and active ring. */
 .noise[data-type="white"]  { --accent: #f4f4f8; }
 .noise[data-type="pink"]   { --accent: #ff9ec4; }
-.noise[data-type="brown"]  { --accent: #b07a45; }
+.noise[data-type="brown"]  { --accent: #cf9560; }
 .noise[data-type="blue"]   { --accent: #6ec8ff; }
-.noise[data-type="violet"] { --accent: #b18cff; }
-.noise[data-type="grey"]   { --accent: #b6b6c6; }
+.noise[data-type="violet"] { --accent: #b99aff; }
+.noise[data-type="grey"]   { --accent: #b3b9c9; }
 .noise[data-type="green"]  { --accent: #6ddf9c; }
-.noise[data-type="black"]  { --accent: #5a5a6e; }
-.noise[data-type="velvet"] { --accent: #cdc2e6; }
-.noise[data-type="rain"]   { --accent: #7fb0d8; }
-.noise[data-type="ocean"]  { --accent: #2fb8c6; }
-.noise[data-type="wind"]   { --accent: #aecbd2; }
-.noise[data-type="speech"] { --accent: #e8c06a; }
-.noise[data-type="rumble"] { --accent: #8a7c66; }
+.noise[data-type="black"]  { --accent: #7f89a6; }
+.noise[data-type="velvet"] { --accent: #ea6f84; }
+.noise[data-type="rain"]   { --accent: #86b9e6; }
+.noise[data-type="ocean"]  { --accent: #35c4d0; }
+.noise[data-type="wind"]   { --accent: #bcdde0; }
+.noise[data-type="speech"] { --accent: #efc66c; }
+.noise[data-type="rumble"] { --accent: #c08a7a; }
 
-.controls {
-  margin-top: 2rem;
+/* --- Sliders ------------------------------------------------------------- */
+/* --pos (0 to 1, set by noise.js) is how far the track is filled. */
+.slider {
+  --thumb: 16px;
+  --fill: calc(var(--pos, 1) * (100% - var(--thumb)) + var(--thumb) / 2);
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+  margin: 0;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--accent) var(--fill),
+    rgba(255, 255, 255, 0.2) var(--fill)
+  );
+}
+
+.slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--accent) var(--fill),
+    rgba(255, 255, 255, 0.2) var(--fill)
+  );
+}
+
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc(2px - var(--thumb) / 2);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.slider::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* --- Café babble switch -------------------------------------------------- */
+.toggle {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 1rem;
-  padding: 0.9rem 1.1rem;
-  border-radius: 16px;
-  background: var(--card);
-  border: 1px solid var(--card-border);
-}
-
-.controls label {
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  font-size: 0.9375rem;
   color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  cursor: pointer;
+  transition: opacity 0.2s ease;
 }
 
-/* Play/pause and volume stay within reach while the page is scrolled: the page
-   is several screens tall on a phone. Sticky rather than fixed, so the bar
-   settles into its place in the card at the end. Nearly opaque, because the
-   track cards scroll underneath it. */
+.toggle input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 2.6rem;
+  height: 1.55rem;
+  margin: 0;
+  border-radius: 1rem;
+  background:
+    radial-gradient(circle at 0.775rem 50%, #fff 0.52rem, transparent 0.56rem)
+    rgba(255, 255, 255, 0.2);
+  cursor: inherit;
+  transition: background-color 0.2s ease;
+}
+
+.toggle input:checked {
+  background:
+    radial-gradient(circle at 1.825rem 50%, #1a1406 0.52rem, transparent 0.56rem)
+    #efc66c;
+}
+
+/* Dimmed and inert while a mix without Speech Masking is playing. */
+.toggle.is-disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* --- Dock ------------------------------------------------------------------
+   Play/pause, volume and timer stay within reach while the page is scrolled.
+   Sticky rather than fixed, so the bar settles into its place at the end. */
 .dock {
   position: sticky;
-  bottom: 0.75rem;
+  bottom: 0.5rem;
   z-index: 1;
-  margin-top: 2rem;
-  border-radius: 16px;
-  background: rgba(24, 24, 36, 0.96);
-  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.7);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 1rem;
+  padding: 0.7rem 0.75rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: #1b2336;
+  box-shadow: 0 12px 32px -6px rgba(4, 6, 12, 0.75);
 }
 
-.dock .controls {
-  margin-top: 0;
-}
-
-/* Empty, and taking no room, unless the system has paused the audio. */
-.notice {
-  margin: 0;
-  font-size: 0.8rem;
-  color: #e8c06a;
-}
-
-.is-stalled .notice {
-  padding: 0.7rem 1rem 0.6rem;
-}
-
-/* Play / pause for the whole mix. */
 .transport {
-  flex: none;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 2.75rem;
+  height: 2.75rem;
   padding: 0;
-  border: 1px solid var(--card-border);
+  border: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--text);
+  background: var(--text);
+  color: #0a0e18;
   cursor: pointer;
-  transition: transform 0.15s ease, background 0.18s ease,
-    box-shadow 0.18s ease, opacity 0.18s ease;
+  transition: transform 0.12s ease, opacity 0.2s ease;
+}
+
+.transport:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.transport:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 
 .transport svg {
-  width: 20px;
-  height: 20px;
+  width: 1.4rem;
+  height: 1.4rem;
   fill: currentColor;
 }
 
@@ -374,206 +390,208 @@ h1 {
   display: block;
 }
 
-.transport:hover:not(:disabled) {
-  transform: scale(1.06);
-  background: rgba(255, 255, 255, 0.14);
+.status {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.3;
 }
 
-.transport.is-playing {
-  border-color: transparent;
-  background: var(--accent);
-  box-shadow: 0 8px 22px -8px var(--accent);
+#status {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 
-.transport.is-playing:hover {
-  background: color-mix(in srgb, var(--accent) 85%, #fff);
+/* The countdown takes the second line, so that the dock keeps its height. */
+.status:has(#timer-remaining:not(:empty)) #status {
+  -webkit-line-clamp: 1;
 }
 
-.transport:disabled {
-  opacity: 0.4;
-  cursor: default;
+.is-stalled #status {
+  -webkit-line-clamp: 2 !important;
+  color: #efc66c;
 }
 
-.transport:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(124, 108, 255, 0.5);
+.is-stalled #timer-remaining {
+  display: none;
 }
 
-.timer-row {
-  margin-top: 0.8rem;
+#timer-remaining {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.volume {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.volume svg,
+.timer svg {
+  flex: none;
+  width: 1.2rem;
+  height: 1.2rem;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#volume {
+  --thumb: 20px;
+  flex: 1;
+  height: 2.5rem;
+}
+
+.timer {
+  grid-area: 1 / 3;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.timer svg {
+  position: absolute;
+  left: 0.7rem;
+  pointer-events: none;
 }
 
 #timer {
   appearance: none;
   -webkit-appearance: none;
-  padding: 0.4rem 1.8rem 0.4rem 0.7rem;
-  border-radius: 10px;
-  border: 1px solid var(--card-border);
-  background-color: rgba(255, 255, 255, 0.08);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%239494ab' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.65rem center;
+  field-sizing: content; /* as wide as the chosen option, where supported */
+  height: 2.75rem;
+  padding: 0 0.9rem 0 2.2rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: rgba(255, 255, 255, 0.08);
   color: var(--text);
-  font: inherit;
-  font-size: 0.85rem;
+  font: inherit; /* 1rem: iPhones zoom in on anything smaller */
   cursor: pointer;
 }
 
 #timer option {
-  color: #111;
+  background: #1b2336;
+  color: var(--text);
 }
 
-#timer:focus-visible {
-  outline: none;
-  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  box-shadow: 0 0 0 3px rgba(124, 108, 255, 0.35);
+/* --- Shared ---------------------------------------------------------------- */
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
 }
 
-.timer-remaining {
-  margin-left: auto;
-  min-width: 3.5ch;
-  text-align: right;
-  font-size: 0.85rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted);
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-#volume {
-  flex: 1;
-  min-width: 0; /* or its default width pushes it out of the bar on a phone */
-  height: 6px;
-  appearance: none;
-  -webkit-appearance: none;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  cursor: pointer;
+/* Only where there is a real pointer: on a touchscreen it would stick. */
+@media (hover: hover) {
+  .noise:not(.playing):hover {
+    background: var(--surface-hover);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+
+  .transport:hover:not(:disabled) {
+    transform: scale(1.05);
+  }
+
+  #timer:hover {
+    background: rgba(255, 255, 255, 0.13);
+  }
 }
 
-#volume::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 4px rgba(124, 108, 255, 0.35), 0 2px 6px rgba(0, 0, 0, 0.4);
-  transition: transform 0.15s ease;
+/* Tablets, and phones held sideways: the dock fits on one line. */
+@media (min-width: 560px) {
+  .dock {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+    gap: 1rem;
+    padding: 0.7rem 0.8rem;
+  }
+
+  .volume {
+    grid-area: 1 / 3;
+  }
+
+  .timer {
+    grid-area: 1 / 4;
+  }
 }
 
-#volume::-webkit-slider-thumb:hover {
-  transform: scale(1.15);
-}
+/* Room for two columns: everything fits on one screen. */
+@media (min-width: 860px) {
+  body {
+    padding: 2rem 2rem 1.5rem;
+  }
 
-#volume::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  border: none;
-  border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 0 0 4px rgba(124, 108, 255, 0.35), 0 2px 6px rgba(0, 0, 0, 0.4);
-}
-
-.toggle {
-  margin: 0.8rem 0 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  font-size: 0.82rem;
-  color: var(--muted);
-  cursor: pointer;
-  transition: opacity 0.2s ease;
-}
-
-/* The checkbox is styled to echo the colour swatches: a glossy circle with an
-   aurora sheen. Lit when on, dim when off. */
-.toggle input {
-  appearance: none;
-  -webkit-appearance: none;
-  width: 26px;
-  height: 26px;
-  margin: 0;
-  border-radius: 50%;
-  cursor: pointer;
-  background:
-    radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 42%),
-    conic-gradient(from 210deg, #7c6cff, #ff6ec4, #6ec8ff, #6ddf9c, #e8c06a, #7c6cff);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.16) inset,
-    0 8px 22px -6px rgba(124, 108, 255, 0.65);
-  transition: transform 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease;
-}
-
-.toggle input:hover {
-  transform: scale(1.08);
-}
-
-/* On: full-colour aurora that gently shimmers. */
-.toggle input:checked {
-  animation: aurora 6s ease-in-out infinite;
-}
-
-/* Off: drained of colour and glow. */
-.toggle input:not(:checked) {
-  filter: grayscale(0.85) brightness(0.55);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1) inset;
-}
-
-.toggle input:focus-visible {
-  outline: none;
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.16) inset,
-    0 0 0 4px rgba(124, 108, 255, 0.45);
-}
-
-@keyframes aurora {
-  0%, 100% { filter: hue-rotate(0deg); }
-  50% { filter: hue-rotate(45deg); }
-}
-
-/* Dimmed + inert when the active track isn't Speech Masking. */
-.toggle.is-disabled {
-  opacity: 0.38;
-  cursor: default;
-}
-
-.toggle.is-disabled input {
-  cursor: default;
-  animation: none;
-  filter: grayscale(0.9) brightness(0.5);
-  transform: none;
-}
-
-.hint {
-  margin: 0.5rem 0 2rem;
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-/* The system has paused the audio under a mix that is still switched on:
-   stop the cards pulsing as if they were sounding. */
-.is-stalled .noise.playing .swatch {
-  animation-play-state: paused;
-}
-
-/* Nobody has touched the page for a while: hold all decorative motion still, so
-   the device isn't redrawing the page for hours on end (see stars.js). */
-.is-resting::before,
-.is-resting .noise.playing .swatch,
-.is-resting .toggle input:checked {
-  animation-play-state: paused;
-}
-
-/* Phones: spend less of the narrow screen on padding. */
-@media (max-width: 480px) {
   .app {
-    padding: 2rem 1.1rem 1.4rem;
+    max-width: 62rem;
+  }
+
+  .sounds {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2.25rem;
+  }
+
+  .noises {
+    gap: 0.625rem;
+  }
+
+  .noise-btn {
+    padding: 1rem 1rem 0.85rem;
+  }
+
+  .level {
+    left: 1rem;
+    right: 1rem;
+    bottom: 0.35rem;
+    width: calc(100% - 2rem);
+  }
+
+  .needs-headphones {
+    top: 0.95rem;
+    right: 0.9rem;
+  }
+
+  .dock {
+    margin-top: 1.75rem;
+  }
+}
+
+/* The narrowest phones. */
+@media (max-width: 359px) {
+  .noise-btn {
+    padding-inline: 0.55rem;
+  }
+
+  .level {
+    left: 0.55rem;
+    right: 0.55rem;
+    width: calc(100% - 1.1rem);
+  }
+
+  .label {
+    font-size: 0.9375rem;
+  }
+
+  .desc {
+    font-size: 0.75rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body::before,
-  .noise.playing .swatch,
-  .toggle input:checked {
-    animation: none;
+  * {
+    transition: none !important;
   }
 }

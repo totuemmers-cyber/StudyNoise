@@ -11,9 +11,12 @@ Open `index.html` in any modern browser and tap a sound to switch it on; tap it
 again to switch it off. Sounds **layer**: tap several to mix them (brown noise
 under rain, Speech Masking together with Rumble Masking, …). While a sound is
 on, its card shows a slider for that sound's own level, and the main slider
-sets the overall volume. The play/pause button stops the whole mix and brings
+sets the overall volume. The little curve on a card is that sound's real
+spectrum — pitch from left to right, level upwards — so it shows what you are
+about to hear; the ambiences have drawings instead. The play/pause button stops the whole mix and brings
 the last one back — also after a reload, though nothing ever starts playing by
-itself. Play/pause and volume stay at the bottom of the screen while you scroll.
+itself. Play/pause, volume and the sleep timer stay at the bottom of the screen
+while you scroll.
 
 Starting and stopping are fade-smoothed so there are no clicks. An optional
 **sleep timer** fades the mix out over its last 45 seconds and stops after
@@ -38,8 +41,8 @@ python3 -m http.server
 - **iPhone silent switch** — the page declares itself as media playback
   (`navigator.audioSession`), so the ring/silent switch doesn't mute it.
 - **Interruptions** — if the system pauses the audio (a call, another app, the
-  lock screen) the page says so instead of showing cards that pulse in
-  silence, and resumes when you come back or tap.
+  lock screen) the page says so instead of looking as if it were playing, and
+  resumes when you come back or tap.
 - **Lock-screen / headset controls** — the mix is published through the Media
   Session API. On Android a silent `<audio>` element plays alongside it,
   because Android only gives lock-screen controls (and keeps playing with the
@@ -47,8 +50,8 @@ python3 -m http.server
   the audio focus, so other apps' audio pauses while StudyNoise plays; set
   `USE_ANCHOR` to `false` in `noise.js` to mix with other apps instead.
 - **Battery** — after 30 seconds without a touch, key press or mouse movement
-  the stars and all other decorative motion hold still, so the page isn't being
-  redrawn for as long as it plays (`REST_AFTER_MS` in `stars.js`). The sound is
+  the stars, the only thing that moves by itself, hold still, so the page isn't
+  being redrawn for as long as it plays (`REST_AFTER_MS` in `stars.js`). The sound is
   unaffected, and the motion resumes at the next touch.
 - **Sleep timer** — its fade-out is scheduled on the audio clock, not on a
   page timer, so it still happens on time when the page is hidden or the
