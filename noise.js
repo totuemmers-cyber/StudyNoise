@@ -23,12 +23,19 @@
 
   const DSP = globalThis.StudyNoiseDSP; // generators + calibration (noise-dsp.js)
   const BLOCK_SIZE = 4096; // buffer size of the ScriptProcessor fallback
+  // How far ahead the audio is computed (seconds). When the device is briefly too
+  // busy to compute more, the sound drops out as soon as this runs dry — most
+  // likely at the start, while everything is still loading. The browser's own
+  // presets are far too short for that: even "playback" is only ~20 ms in
+  // Chromium. Larger is safer still, but taps and sliders take longer to be
+  // heard: about three times this value.
+  const AUDIO_BUFFER = 0.1;
   const FADE = 0.04; // short anti-click ramp on start/stop (seconds)
   const SLEEP_FADE = 45; // the sleep timer fades out over its last seconds
   // A faded-out source is disconnected this long after its fade. The fade only
-  // happens once the audio thread renders it, which with the large "playback"
-  // buffers can be well over 100 ms from now; cutting the source off before
-  // then would be the very click the fade is there to prevent.
+  // happens once the audio thread renders it, which with a large AUDIO_BUFFER
+  // can be well over 100 ms from now; cutting the source off before then would
+  // be the very click the fade is there to prevent.
   const TEARDOWN_MARGIN_MS = 500;
   const IDLE_SUSPEND_MS = 1000; // release the audio hardware this long after a stop
   const HEADROOM_RMS = 0.25; // a mix louder than this RMS gets trimmed (see below)
@@ -216,10 +223,7 @@
     }
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    // "playback" asks for larger buffers than the default "interactive": nothing
-    // here needs a split-second response, and in exchange the audio is less
-    // likely to underrun (pop) and the processor wakes up less often.
-    audioCtx = new AudioCtx({ latencyHint: "playback" });
+    audioCtx = new AudioCtx({ latencyHint: AUDIO_BUFFER });
     masterGain = audioCtx.createGain();
     masterGain.gain.value = sliderToGain(parseFloat(volumeSlider.value));
     sleepGain = audioCtx.createGain();

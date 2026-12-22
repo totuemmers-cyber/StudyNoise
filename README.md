@@ -152,9 +152,10 @@ straight from a `file://` path — or takes more than two seconds to arrive,
 playback uses a `ScriptProcessorNode` instead.
 Serve the folder over HTTP (see above) to get the worklet path.
 
-The audio context asks for the browser's `"playback"` latency: larger buffers,
-which underrun less often and cost less power, in exchange for a slightly slower
-response to taps and sliders.
+The audio is computed about 0.1 seconds ahead (`AUDIO_BUFFER` in `noise.js`), so
+that it doesn't drop out when the device is briefly busy with something else. In
+exchange, taps and sliders are heard about a third of a second later. If the
+sound still drops out on your device, try a larger value, up to about 0.2.
 
 See `noise-dsp.js` for the generators and loudness calibration, and `noise.js`
 for the UI, the mixer and the phone handling.
