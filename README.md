@@ -68,13 +68,14 @@ mono at 0).
 
 ### Loudness
 
-Every track is calibrated to the same **A-weighted** level, so they sound about
-equally loud at one volume setting. Matching plain RMS doesn't achieve that —
+Every track is calibrated to the same **A-weighted** level, so they sound
+roughly equally loud at one volume setting (Blue and Violet still come across as
+somewhat quieter). Matching plain RMS doesn't achieve that —
 the ear is far less sensitive to lows, so a deep rumble and a bright hiss of
 equal RMS were up to 16 dB apart in loudness. The brighter tracks are brought
 down to where Brown sits; Brown itself is unchanged. Three tracks cannot be
 brought *up* to the others without clipping and so stay quieter: Ocean by
-about 4 dB, Black and Rumble Masking by about 9–10 dB (and those two need
+about 4 dB, Black and Rumble Masking by about 9 dB (and those two need
 headphones or full-range speakers anyway — a phone speaker can barely
 reproduce them). Speech Masking deliberately sits 2 dB above the rest, with
 babble on or off.
@@ -89,16 +90,19 @@ back automatically; a single sound, or a mix at moderate volume, never is.
 - **White** — uniformly random samples; flat spectrum (bright hiss).
 - **Pink** — white noise shaped to roughly −3 dB/octave (Paul Kellet's filter);
   balanced and natural sounding.
-- **Brown** — integrated white noise with a small leak, roughly −6 dB/octave;
-  deep and rumbling.
+- **Brown** — integrated white noise with a small leak: −6 dB/octave above about
+  150 Hz and level below, which leaves headroom to play it louder; deep and
+  rumbling.
 - **Blue** — differentiated pink noise, roughly +3 dB/octave; hissy, airy highs.
 - **Violet** — differentiated white noise, roughly +6 dB/octave; sharp treble.
-- **Grey** — white noise approximately shaped to an equal-loudness curve, so it
-  sounds about as loud across the spectrum (lows and highs boosted, mids
-  scooped). This is an approximation built from one-pole filters.
+- **Grey** — white noise shaped to the ear's equal-loudness contour (ISO 226,
+  between 40 and 60 phon): strong lows, a rise at the very top and a dip around
+  3 kHz, where hearing is sharpest. Four filters follow the contour to within
+  about 3 dB from 63 Hz to 12.5 kHz.
 - **Green** — informal "nature/ambience" noise; band-passed white noise with
   energy concentrated in the mid frequencies (~500 Hz).
-- **Black** — an ultra-deep rumble (white integrated twice, ~−12 dB/octave).
+- **Black** — an ultra-deep rumble (white integrated twice, −12 dB/octave
+  above about 200 Hz).
   Formally "black noise" often means silence; this is the useful audible reading.
 - **Velvet** — sparse noise: mostly silence with one randomly-placed ±1 impulse
   per short window. Broadly flat like white, but the sparseness sounds smoother
@@ -120,11 +124,14 @@ back automatically; a single sound, or a mix at moderate volume, never is.
   phonetic processing — a touch of *informational* masking that flat noise can't
   provide. Turning it **off** gives the steady, habituating noise that
   commercial systems use, which masks just as well; babble is mostly about a
-  more natural character. The tuning constants live in the `SPEECH` object near
+  more natural character. By calculation (Speech Intelligibility Index) the track
+  is within about 1 dB of the best any steady noise can do at the same loudness —
+  but so are Pink and Brown, give or take a decibel, so pick the one you like. The tuning constants live in the `SPEECH` object near
   the top of `noise-dsp.js`.
-- **Rumble Masking** — the low-frequency counterpart to Speech Masking: brown
-  noise band-limited to ~40–200 Hz, tuned to cover non-speech intrusions like
-  traffic, footsteps and HVAC thumps rather than voices.
+- **Rumble Masking** — the low-frequency counterpart to Speech Masking, tuned to
+  cover non-speech intrusions like traffic, footsteps and HVAC thumps rather than
+  voices: brown noise with the ~40–200 Hz region brought forward, and enough of
+  the rest left in to cover the tyre noise that comes with traffic.
 
 Plus a few **synthesised ambiences** (also generated live, never looped):
 
@@ -137,9 +144,15 @@ Plus a few **synthesised ambiences** (also generated live, never looped):
   rising and falling gusts. Each gust is held for 2–6 seconds and approached
   over about a second; both ears share the gusts.
 
+Ocean and Wind rise and fall by well over 10 dB, so what they cover comes back in
+the lulls: they are for atmosphere, the steady tracks are for masking.
+
 A master limiter on the output catches the rare high peaks of the transient
-Rain droplets, and of dense mixes, so nothing clips at high volume; at normal
-levels everything passes through it untouched.
+Rain droplets, and of dense mixes, so that even at full volume no more than a few
+samples in a million clip; at normal levels it leaves the sound alone.
+
+On audio hardware running faster than 48 kHz the sound is still generated at
+48 kHz and converted by the browser, so it is the same everywhere.
 
 ### Audio thread
 

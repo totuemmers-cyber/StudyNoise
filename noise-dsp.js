@@ -94,6 +94,40 @@
     return 1 - Math.exp((-2 * Math.PI * cutoffHz) / sampleRate);
   }
 
+  // One equaliser band as a function mapping each input sample to its output: a
+  // shelf or a peak, after the widely used formulas in Robert Bristow-Johnson's
+  // "Audio EQ Cookbook".
+  function createEq({ shape, hz, db, q }, sampleRate) {
+    const A = Math.pow(10, db / 40);
+    const w = (2 * Math.PI * hz) / sampleRate;
+    const cos = Math.cos(w);
+    const alpha = Math.sin(w) / (2 * q);
+    let b0, b1, b2, a0, a1, a2;
+    if (shape === "peak") {
+      b0 = 1 + alpha * A;
+      b1 = a1 = -2 * cos;
+      b2 = 1 - alpha * A;
+      a0 = 1 + alpha / A;
+      a2 = 1 - alpha / A;
+    } else {
+      const s = 2 * Math.sqrt(A) * alpha;
+      const d = shape === "lowshelf" ? 1 : -1; // the two shelves are mirror images
+      b0 = A * (A + 1 - d * (A - 1) * cos + s);
+      b1 = d * 2 * A * (A - 1 - d * (A + 1) * cos);
+      b2 = A * (A + 1 - d * (A - 1) * cos - s);
+      a0 = A + 1 + d * (A - 1) * cos + s;
+      a1 = -d * 2 * (A - 1 + d * (A + 1) * cos);
+      a2 = A + 1 + d * (A - 1) * cos - s;
+    }
+    const z = new Float64Array(2);
+    return function (x) {
+      const y = (b0 * x + z[0]) / a0;
+      z[0] = b1 * x - a1 * y + z[1];
+      z[1] = b2 * x - a2 * y;
+      return y;
+    };
+  }
+
   // --- Stereo ----------------------------------------------------------------
   //
   // A playable track yields two channels per step: next() returns the left
@@ -171,7 +205,10 @@
     };
   }
 
-  // Brown (red) noise: integrated white noise with a small leak (~ -6 dB/oct).
+  // Brown (red) noise: integrated white noise with a small leak: -6 dB/octave
+  // above ~150 Hz and level below. A smaller leak would carry the slope further
+  // down, but deep bass uses up the headroom without sounding loud, so the whole
+  // track would have to become quieter.
   function createBrown() {
     let last = 0;
     return {
@@ -218,20 +255,26 @@
     };
   }
 
-  // Grey noise: white noise roughly shaped to an equal-loudness curve. An
-  // approximation that emphasizes lows and highs (where the ear is least
-  // sensitive) and scoops the mids, built from two one-pole filters.
+  // Grey noise: by definition, white noise shaped to the ear's equal-loudness
+  // contour. That means strong lows, a rise at the very top, and a dip around
+  // 3 kHz, where hearing is sharpest. The four filters below were fitted to the
+  // ISO 226 contour (halfway between 40 and 60 phon) and follow it to within
+  // about 3 dB from 63 Hz to 12.5 kHz. Below that it is flat: following the
+  // contour further down would use up the headroom on barely audible bass.
+  const GREY_FILTERS = [
+    { shape: "lowshelf", hz: 122, db: 22.5, q: 0.85 },
+    { shape: "lowshelf", hz: 435, db: 6.4, q: 1.03 },
+    { shape: "peak", hz: 2860, db: -4, q: 3 },
+    { shape: "highshelf", hz: 6100, db: 9.3, q: 1.55 },
+  ];
+
   function createGrey(sampleRate) {
-    const aLow = onePoleCoeff(250, sampleRate);
-    const aHigh = onePoleCoeff(3500, sampleRate);
-    let low = 0, mid = 0;
+    const filters = GREY_FILTERS.map((f) => createEq(f, sampleRate));
     return {
       next() {
-        const white = Math.random() * 2 - 1;
-        low += aLow * (white - low); // lows
-        mid += aHigh * (white - mid); // everything up to ~3.5 kHz
-        const high = white - mid; // highs
-        return low * 1.5 + high; // lows + highs, mids fall away
+        let s = Math.random() * 2 - 1;
+        for (let i = 0; i < filters.length; i++) s = filters[i](s);
+        return s;
       },
     };
   }
@@ -427,9 +470,14 @@
   // colours, just driven by slow modulation (waves, gusts) or sparse transients
   // (drops, crackle). Tuning constants are inline and easy to nudge.
 
-  // Rumble masking: a low-frequency masker (~40–200 Hz), the non-speech
-  // counterpart to Speech Masking — tuned to cover traffic, footsteps and HVAC
-  // thumps rather than voices. Brown noise band-limited to the rumble region.
+  // Rumble masking: a low-frequency masker, the non-speech counterpart to Speech
+  // Masking — tuned to cover traffic, footsteps and HVAC thumps rather than
+  // voices. Brown noise, with the rumble region (~40–200 Hz) brought forward.
+  // The quieter rest of the brown noise stays in: traffic heard through a window
+  // is mostly bass, but its tyre noise higher up would stick out of a masker
+  // that has nothing there.
+  const RUMBLE_REST = 0.2; // how much of that rest to keep (1 = plain brown)
+
   function createRumble(sampleRate) {
     const brown = createBrown();
     const aLp1 = onePoleCoeff(180, sampleRate);
@@ -441,8 +489,9 @@
         const s = brown.next();
         lp1 += aLp1 * (s - lp1);
         lp2 += aLp2 * (lp1 - lp2); // two-pole lowpass ~180 Hz
-        hp += aHp * (lp2 - hp);
-        return lp2 - hp; // highpass ~35 Hz to drop infrasonic wander
+        const mix = lp2 + RUMBLE_REST * s;
+        hp += aHp * (mix - hp);
+        return mix - hp; // highpass ~35 Hz to drop infrasonic wander
       },
     };
   }

@@ -23,7 +23,7 @@ const TARGET_DB = -20; // the common A-weighted level
 
 // Where each track should sit relative to that level, in dB. The deep ones run
 // out of headroom before they reach it; Speech Masking is louder on purpose.
-const OFFSET_DB = { ocean: -4, black: -9.5, rumble: -10, speech: 2 };
+const OFFSET_DB = { ocean: -4, black: -9.5, rumble: -9, speech: 2 };
 const TOLERANCE_DB = 1.5;
 
 // Play a track at full volume. The slow swells and gusts run faster, as they do
@@ -71,11 +71,11 @@ function fft(re, im) {
   }
 }
 
-// A-weighted level in dB, from the spectrum and the standard's own formula — a
-// different route from the filter in noise-dsp.js, so it checks that one too.
-function loudnessDb(signal) {
-  const n = 8192;
-  let power = 0;
+// Average power spectrum: spectrum[k] belongs to k * RATE / FFT_SIZE Hz.
+const FFT_SIZE = 8192;
+function spectrumOf(signal) {
+  const n = FFT_SIZE;
+  const spectrum = new Float64Array(n / 2);
   let blocks = 0;
   for (let start = 0; start + n <= signal.length; start += n, blocks++) {
     const re = new Float64Array(n);
@@ -85,17 +85,39 @@ function loudnessDb(signal) {
       re[i] = signal[start + i] * hann;
     }
     fft(re, im);
-    for (let k = 1; k < n / 2; k++) {
-      const f2 = ((k * RATE) / n) ** 2;
-      const weight =
-        (1.2589 * 12194 ** 2 * f2 * f2) /
-        ((f2 + 20.6 ** 2) *
-          Math.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) *
-          (f2 + 12194 ** 2));
-      power += 2 * (re[k] ** 2 + im[k] ** 2) * weight ** 2;
-    }
+    for (let k = 1; k < n / 2; k++) spectrum[k] += re[k] ** 2 + im[k] ** 2;
   }
-  return 10 * Math.log10(power / (blocks * n * n * 0.375)); // 0.375: Hann's power
+  // 2: the mirrored half; 0.375: the Hann window's power
+  return spectrum.map((power) => (2 * power) / (blocks * n * n * 0.375));
+}
+
+// A-weighted level in dB, from the spectrum and the standard's own formula — a
+// different route from the filter in noise-dsp.js, so it checks that one too.
+function loudnessDb(signal) {
+  let sum = 0;
+  spectrumOf(signal).forEach((power, k) => {
+    const f2 = ((k * RATE) / FFT_SIZE) ** 2;
+    const weight =
+      (1.2589 * 12194 ** 2 * f2 * f2) /
+      ((f2 + 20.6 ** 2) *
+        Math.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) *
+        (f2 + 12194 ** 2));
+    sum += power * weight ** 2;
+  });
+  return 10 * Math.log10(sum);
+}
+
+// Level around one frequency (a third of an octave wide) relative to the level
+// around 1 kHz, in dB per hertz.
+function levelAt(spectrum, hz) {
+  const around = (centre) => {
+    const from = Math.round((centre * 0.89 * FFT_SIZE) / RATE);
+    const to = Math.round((centre * 1.12 * FFT_SIZE) / RATE);
+    let sum = 0;
+    for (let k = from; k <= to; k++) sum += spectrum[k];
+    return sum / (to - from + 1);
+  };
+  return 10 * Math.log10(around(hz) / around(1000));
 }
 
 for (const type of Object.keys(generators)) {
@@ -127,6 +149,26 @@ for (const type of Object.keys(generators)) {
     });
   }
 }
+
+test("sound: grey follows the ear's equal-loudness contour", () => {
+  const spectrum = spectrumOf(render("grey").left);
+  // ISO 226, halfway between 40 and 60 phon, relative to 1 kHz
+  const contour = { 80: 25.3, 125: 18.1, 250: 9, 500: 2.5, 3150: -4, 10000: 13.7 };
+  for (const [hz, expected] of Object.entries(contour)) {
+    const level = levelAt(spectrum, Number(hz));
+    assert.ok(
+      Math.abs(level - expected) < 4,
+      `${hz} Hz: ${level.toFixed(1)} dB, expected ${expected}`
+    );
+  }
+});
+
+test("sound: rumble masking reaches beyond the bass", () => {
+  // Traffic indoors is about 34 dB weaker (per hertz) at 1 kHz than at 100 Hz.
+  // A masker that falls off much faster leaves the tyre noise uncovered.
+  const bass = levelAt(spectrumOf(render("rumble").left), 100);
+  assert.ok(bass > 25 && bass < 38, `bass is ${bass.toFixed(1)} dB up`);
+});
 
 test("every card on the page has a generator, and the other way round", () => {
   const cards = [...read("index.html").matchAll(/data-type="(\w+)"/g)];

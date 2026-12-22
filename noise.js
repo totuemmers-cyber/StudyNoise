@@ -30,6 +30,7 @@
   // Chromium. Larger is safer still, but taps and sliders take longer to be
   // heard: about three times this value.
   const AUDIO_BUFFER = 0.1;
+  const MAX_SAMPLE_RATE = 48000; // devices that run faster get this instead
   const FADE = 0.04; // short anti-click ramp on start/stop (seconds)
   const SLEEP_FADE = 45; // the sleep timer fades out over its last seconds
   // A faded-out source is disconnected this long after its fade. The fade only
@@ -38,7 +39,7 @@
   // be the very click the fade is there to prevent.
   const TEARDOWN_MARGIN_MS = 500;
   const IDLE_SUSPEND_MS = 1000; // release the audio hardware this long after a stop
-  const HEADROOM_RMS = 0.25; // a mix louder than this RMS gets trimmed (see below)
+  const HEADROOM_RMS = 0.22; // a mix louder than this RMS gets trimmed (see below)
   const STORE_KEY = "studynoise"; // localStorage key for persisted settings
   const WORKLET_FILES = ["noise-dsp.js", "noise-worklet.js"]; // in loading order
   const WORKLET_WAIT_MS = 2000; // start without the worklet if it takes longer
@@ -236,6 +237,16 @@
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     audioCtx = new AudioCtx({ latencyHint: AUDIO_BUFFER });
+    // Several generators are tuned in steps per sample, so at the 96 or 192 kHz
+    // of some audio interfaces they would sound different (Brown loses bass,
+    // Rain has twice the drops). Let the browser convert instead.
+    if (audioCtx.sampleRate > MAX_SAMPLE_RATE) {
+      audioCtx.close();
+      audioCtx = new AudioCtx({
+        latencyHint: AUDIO_BUFFER,
+        sampleRate: MAX_SAMPLE_RATE,
+      });
+    }
     masterGain = audioCtx.createGain();
     masterGain.gain.value = sliderToGain(parseFloat(volumeSlider.value));
     sleepGain = audioCtx.createGain();
