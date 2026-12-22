@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- A falling spectrum, as on the cards, as a hill under a star. Give changed
+       icons new file names: Chrome only updates installed apps if the name differs. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0d1322"/>
+      <stop offset="1" stop-color="#24304e"/>
+    </linearGradient>
+    <linearGradient id="hill">
+      <stop offset="0" stop-color="#ff9ec4"/>
+      <stop offset="0.5" stop-color="#efc66c"/>
+      <stop offset="1" stop-color="#6ec8ff"/>
+    </linearGradient>
+    <clipPath id="tile">
+      <rect width="512" height="512" rx="114"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <path d="M0 0H512V512H0z" fill="url(#sky)"/>
+    <path d="M0 196C120 180 190 236 262 300S420 392 512 396V512H0z" fill="url(#hill)"/>
+    <circle cx="364" cy="156" r="30" fill="#eef1f8"/>
+  </g>
+</svg>

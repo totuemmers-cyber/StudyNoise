@@ -10,7 +10,7 @@
 // that is ALL of an account's project sites — so caches are recognised as ours
 // by this prefix, and no others are ever touched.
 const CACHE_PREFIX = "studynoise-";
-const CACHE = CACHE_PREFIX + "v2";
+const CACHE = CACHE_PREFIX + "v3";
 const NETWORK_TIMEOUT_MS = 1500;
 // Once a file has taken too long, the others are served from the stored copy
 // straight away for a while. Otherwise a page would wait out the timeout again
@@ -27,11 +27,11 @@ const FILES = [
   "noise.js",
   "stars.js",
   "manifest.webmanifest",
-  "icons/icon.svg",
-  "icons/icon-192.png",
-  "icons/icon-512.png",
-  "icons/icon-maskable-512.png",
-  "icons/apple-touch-icon.png",
+  "icons/icon-v2.svg",
+  "icons/icon-v2-192.png",
+  "icons/icon-v2-512.png",
+  "icons/icon-v2-maskable-512.png",
+  "icons/apple-touch-icon-v2.png",
 ];
 
 self.addEventListener("install", (event) => {
