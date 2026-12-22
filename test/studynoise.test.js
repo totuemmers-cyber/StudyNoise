@@ -138,13 +138,18 @@ test("every card on the page has a generator, and the other way round", () => {
 
 // --- Service worker ----------------------------------------------------------
 
-// Run sw.js against stand-ins for the browser's cache storage and network.
-function loadServiceWorker({ cacheNames = [], stored, respond } = {}) {
+// Run sw.js against stand-ins for the browser's cache storage and network. The
+// "network is slow" timeout only fires when `slow` is set, and then at once.
+function loadServiceWorker({ cacheNames = [], stored, respond, slow } = {}) {
   const handlers = {};
+  const timeouts = [];
   const names = new Set(cacheNames);
   const context = {
     URL,
-    setTimeout: () => {}, // the "network is slow" timeout never fires here
+    setTimeout: (callback) => {
+      timeouts.push(callback);
+      if (slow) callback();
+    },
     fetch: () => respond(),
     caches: {
       keys: async () => [...names],
@@ -158,14 +163,15 @@ function loadServiceWorker({ cacheNames = [], stored, respond } = {}) {
     },
   };
   const files = vm.runInNewContext(read("sw.js") + "\n;FILES", context);
-  return { handlers, names, files: [...files] };
+  return { handlers, names, timeouts, files: [...files] };
 }
 
-function fetchThrough(options) {
+function fetchThrough({ handlers }) {
   let answer;
-  loadServiceWorker(options).handlers.fetch({
+  handlers.fetch({
     request: { method: "GET", url: "https://example.test/" },
     respondWith: (promise) => (answer = promise),
+    waitUntil: () => {},
   });
   return answer;
 }
@@ -187,9 +193,10 @@ test("service worker: keeps every file the app needs offline", () => {
   }
   const needed = [
     ...[...read("index.html").matchAll(/(?:src|href)="([^"]+)"/g)],
-    ...[...read("noise.js").matchAll(/addModule\("([^"]+)"\)/g)],
     ...[...read("manifest.webmanifest").matchAll(/"src": "([^"]+)"/g)],
   ].map((m) => m[1]);
+  const worklet = read("noise.js").match(/WORKLET_FILES = (\[[^\]]+\])/);
+  needed.push(...JSON.parse(worklet[1]));
   assert.ok(needed.length > 5);
   for (const file of needed) assert.ok(files.includes(file), `${file} missing`);
 });
@@ -202,7 +209,8 @@ test("service worker: falls back to the stored copy", async () => {
     from: "network",
     clone: () => ({}),
   });
-  const from = async (options) => (await fetchThrough(options)).from;
+  const from = async (options) =>
+    (await fetchThrough(loadServiceWorker(options))).from;
 
   assert.equal(await from({ stored, respond: reply(200) }), "network");
   assert.equal(await from({ stored, respond: reply(503) }), "stored");
@@ -211,4 +219,15 @@ test("service worker: falls back to the stored copy", async () => {
     await from({ stored, respond: () => Promise.reject(new Error("offline")) }),
     "stored"
   );
+});
+
+test("service worker: waits for a stuck network only once", async () => {
+  const stored = { status: 200, ok: true, from: "stored" };
+  const never = () => new Promise(() => {});
+  const worker = loadServiceWorker({ stored, respond: never, slow: true });
+
+  assert.equal((await fetchThrough(worker)).from, "stored");
+  assert.equal(worker.timeouts.length, 1);
+  assert.equal((await fetchThrough(worker)).from, "stored");
+  assert.equal(worker.timeouts.length, 1, "the second file did not wait");
 });

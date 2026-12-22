@@ -89,7 +89,7 @@ h1 {
 }
 
 .tagline {
-  margin: 0.6rem auto 2rem;
+  margin: 0.6rem auto 0;
   max-width: 34ch;
   font-size: 0.95rem;
   line-height: 1.5;
@@ -215,7 +215,6 @@ h1 {
 .desc-note {
   display: block;
   margin-top: 0.15rem;
-  opacity: 0.75;
 }
 
 /* The level slider sits over the description's slot, so a card keeps its size
@@ -544,12 +543,8 @@ h1 {
   transform: none;
 }
 
-.toggle-note {
-  opacity: 0.65;
-}
-
 .hint {
-  margin: 1.4rem 0 0;
+  margin: 0.5rem 0 2rem;
   font-size: 0.78rem;
   color: var(--muted);
 }

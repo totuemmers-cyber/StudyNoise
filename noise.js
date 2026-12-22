@@ -33,6 +33,8 @@
   const IDLE_SUSPEND_MS = 1000; // release the audio hardware this long after a stop
   const HEADROOM_RMS = 0.25; // a mix louder than this RMS gets trimmed (see below)
   const STORE_KEY = "studynoise"; // localStorage key for persisted settings
+  const WORKLET_FILES = ["noise-dsp.js", "noise-worklet.js"]; // in loading order
+  const WORKLET_WAIT_MS = 2000; // start without the worklet if it takes longer
   const NOTICE_STALLED = "Paused by your device — tap anywhere to resume.";
   // Android only shows lock-screen controls for (and reliably keeps alive) pages
   // that are playing a media element; see the "media anchor" section.
@@ -42,7 +44,7 @@
   let audioCtx = null;
   let masterGain = null; // volume slider × headroom trim
   let sleepGain = null; // 1 normally; the sleep timer ramps it to 0
-  let workletReady = null; // settles once we know whether the worklet loaded
+  let workletReady = null; // settles once playback can start, worklet or not
   let workletOk = false; // true while the AudioWorklet path is usable
   let suspendTimer = null; // pending "release the audio hardware" after a stop
   let stallTimer = null;
@@ -78,6 +80,22 @@
   function quiet(promise) {
     if (promise && promise.catch) promise.catch(() => {});
   }
+
+  // Fetch the audio thread's code along with the page, so that the first tap
+  // doesn't have to wait for the network. (It can't be loaded any further yet:
+  // that takes an AudioContext, which has to wait for a tap.) The files are
+  // joined into one module, handed over as a blob URL.
+  const workletUrl = Promise.all(
+    WORKLET_FILES.map((file) =>
+      fetch(file).then((response) => {
+        if (!response.ok) throw new Error("could not load " + file);
+        return response.text();
+      })
+    )
+  ).then((parts) =>
+    URL.createObjectURL(new Blob([parts.join("\n")], { type: "text/javascript" }))
+  );
+  quiet(workletUrl); // a failure is dealt with in loadWorklet()
 
   // --- Track cards ---------------------------------------------------------
   // Each card is a toggle button plus a level slider that takes the place of
@@ -184,7 +202,7 @@
 
   // Create the context and the shared part of the graph. This runs
   // synchronously inside the first tap (browsers require a user gesture), and
-  // kicks off loading the worklet in the background.
+  // hands the worklet its code in the background.
   function ensureContext() {
     if (audioCtx) return;
 
@@ -223,27 +241,31 @@
 
     audioCtx.addEventListener("statechange", scheduleStallCheck);
 
-    workletReady = loadWorklet().then((ok) => {
-      workletOk = ok;
-    });
+    workletReady = loadWorklet();
   }
 
-  // Load the generator code into the audio thread. Resolves to whether the
-  // worklet path can be used; any failure (file:// blocks the module fetch, an
-  // insecure origin or old browser has no audioWorklet) is not an error, it
-  // just means the ScriptProcessor fallback is used instead.
+  // Load the generator code into the audio thread and set workletOk once it is
+  // there. Any failure (file:// blocks the fetch, an insecure origin or old
+  // browser has no audioWorklet) is not an error, it just means the
+  // ScriptProcessor fallback is used instead. So does a network that keeps us
+  // waiting: better to start on the fallback than to stay silent. Should the
+  // code still arrive later, tracks started from then on use the worklet.
   function loadWorklet() {
     if (!audioCtx.audioWorklet || typeof AudioWorkletNode === "undefined") {
-      return Promise.resolve(false);
+      return Promise.resolve();
     }
-    // The DSP goes in first: the processor reads it from the worklet's globals.
-    return audioCtx.audioWorklet
-      .addModule("noise-dsp.js")
-      .then(() => audioCtx.audioWorklet.addModule("noise-worklet.js"))
+    const loading = workletUrl
+      .then((url) => audioCtx.audioWorklet.addModule(url))
       .then(
-        () => true,
-        () => false
+        () => {
+          workletOk = true;
+        },
+        () => {}
       );
+    const waitedLongEnough = new Promise((resolve) =>
+      setTimeout(resolve, WORKLET_WAIT_MS)
+    );
+    return Promise.race([loading, waitedLongEnough]);
   }
 
   // The master gain is the volume slider, less a trim that only engages when

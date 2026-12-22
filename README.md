@@ -33,7 +33,8 @@ python3 -m http.server
   to the home screen and opens without a connection; a small service worker
   (`sw.js`) keeps a copy of its files. It is network-first, so a newly
   published version shows up on the next load while online; the stored copy
-  steps in when the network fails, is slow, or answers with an error.
+  steps in when the network fails, answers with an error, or takes longer than
+  a second and a half.
 - **iPhone silent switch** — the page declares itself as media playback
   (`navigator.audioSession`), so the ring/silent switch doesn't mute it.
 - **Interruptions** — if the system pauses the audio (a call, another app, the
@@ -147,7 +148,8 @@ occasional pops and crackle.) The DOM-free DSP lives in `noise-dsp.js` so the
 same code runs in the worklet (`noise-worklet.js`) and on the main thread, where
 it is used for loudness calibration and as an automatic fallback: when the
 worklet module can't be loaded — for example when `index.html` is opened
-straight from a `file://` path — playback uses a `ScriptProcessorNode` instead.
+straight from a `file://` path — or takes more than two seconds to arrive,
+playback uses a `ScriptProcessorNode` instead.
 Serve the folder over HTTP (see above) to get the worklet path.
 
 The audio context asks for the browser's `"playback"` latency: larger buffers,
@@ -165,3 +167,4 @@ node --test
 
 Checks every track's loudness, headroom and stereo separation, and that the
 service worker keeps the files the app needs. Needs Node.js, nothing to install.
+GitHub runs the same checks on every push (`.github/workflows/test.yml`).
