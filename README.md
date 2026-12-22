@@ -156,3 +156,12 @@ response to taps and sliders.
 
 See `noise-dsp.js` for the generators and loudness calibration, and `noise.js`
 for the UI, the mixer and the phone handling.
+
+## Tests
+
+```bash
+node --test
+```
+
+Checks every track's loudness, headroom and stereo separation, and that the
+service worker keeps the files the app needs. Needs Node.js, nothing to install.
