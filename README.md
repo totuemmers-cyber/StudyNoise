@@ -13,7 +13,7 @@ under rain, Speech Masking together with Rumble Masking, …). While a sound is
 on, its card shows a slider for that sound's own level, and the main slider
 sets the overall volume. The play/pause button stops the whole mix and brings
 the last one back — also after a reload, though nothing ever starts playing by
-itself.
+itself. Play/pause and volume stay at the bottom of the screen while you scroll.
 
 Starting and stopping are fade-smoothed so there are no clicks. An optional
 **sleep timer** fades the mix out over its last 45 seconds and stops after
@@ -32,7 +32,8 @@ python3 -m http.server
 - **Install / offline** — served over HTTPS (or localhost) the app can be added
   to the home screen and opens without a connection; a small service worker
   (`sw.js`) keeps a copy of its files. It is network-first, so a newly
-  published version shows up on the next load while online.
+  published version shows up on the next load while online; the stored copy
+  steps in when the network fails, is slow, or answers with an error.
 - **iPhone silent switch** — the page declares itself as media playback
   (`navigator.audioSession`), so the ring/silent switch doesn't mute it.
 - **Interruptions** — if the system pauses the audio (a call, another app, the
@@ -44,6 +45,10 @@ python3 -m http.server
   screen off) to pages that play a media element. Like any player this takes
   the audio focus, so other apps' audio pauses while StudyNoise plays; set
   `USE_ANCHOR` to `false` in `noise.js` to mix with other apps instead.
+- **Battery** — after 30 seconds without a touch, key press or mouse movement
+  the stars and all other decorative motion hold still, so the page isn't being
+  redrawn for as long as it plays (`REST_AFTER_MS` in `stars.js`). The sound is
+  unaffected, and the motion resumes at the next touch.
 - **Sleep timer** — its fade-out is scheduled on the audio clock, not on a
   page timer, so it still happens on time when the page is hidden or the
   screen is off and the browser is throttling timers.
@@ -144,6 +149,10 @@ it is used for loudness calibration and as an automatic fallback: when the
 worklet module can't be loaded — for example when `index.html` is opened
 straight from a `file://` path — playback uses a `ScriptProcessorNode` instead.
 Serve the folder over HTTP (see above) to get the worklet path.
+
+The audio context asks for the browser's `"playback"` latency: larger buffers,
+which underrun less often and cost less power, in exchange for a slightly slower
+response to taps and sliders.
 
 See `noise-dsp.js` for the generators and loudness calibration, and `noise.js`
 for the UI, the mixer and the phone handling.

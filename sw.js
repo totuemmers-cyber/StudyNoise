@@ -4,9 +4,13 @@
 // Network first: while online every request goes to the network and refreshes
 // the stored copy, so a newly published version shows up on the next load just
 // as it would without a service worker. The stored copy is only served when the
-// network fails, or takes longer than a few seconds to answer.
+// network fails, answers with an error, or takes longer than a few seconds.
 
-const CACHE = "studynoise-v1";
+// Cache storage is shared by everything on the same origin — on GitHub Pages
+// that is ALL of an account's project sites — so caches are recognised as ours
+// by this prefix, and no others are ever touched.
+const CACHE_PREFIX = "studynoise-";
+const CACHE = CACHE_PREFIX + "v2";
 const NETWORK_TIMEOUT_MS = 3000;
 const FILES = [
   "./",
@@ -38,7 +42,11 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE)
+            .map((k) => caches.delete(k))
+        )
       )
       .then(() => self.clients.claim())
   );
@@ -54,7 +62,8 @@ self.addEventListener("fetch", (event) => {
       cache.match(request, { ignoreSearch: true }).then((stored) => {
         const network = fetch(request).then((response) => {
           if (response.ok) cache.put(request, response.clone()).catch(() => {});
-          return response;
+          // An error page from the server is no better than no network at all.
+          return response.status >= 400 && stored ? stored : response;
         });
         if (!stored) return network;
         const timeout = new Promise((resolve) =>

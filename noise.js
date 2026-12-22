@@ -25,10 +25,15 @@
   const BLOCK_SIZE = 4096; // buffer size of the ScriptProcessor fallback
   const FADE = 0.04; // short anti-click ramp on start/stop (seconds)
   const SLEEP_FADE = 45; // the sleep timer fades out over its last seconds
+  // A faded-out source is disconnected this long after its fade. The fade only
+  // happens once the audio thread renders it, which with the large "playback"
+  // buffers can be well over 100 ms from now; cutting the source off before
+  // then would be the very click the fade is there to prevent.
+  const TEARDOWN_MARGIN_MS = 500;
   const IDLE_SUSPEND_MS = 1000; // release the audio hardware this long after a stop
   const HEADROOM_RMS = 0.25; // a mix louder than this RMS gets trimmed (see below)
   const STORE_KEY = "studynoise"; // localStorage key for persisted settings
-  const HINT_STALLED = "Paused by your device — tap anywhere to resume.";
+  const NOTICE_STALLED = "Paused by your device — tap anywhere to resume.";
   // Android only shows lock-screen controls for (and reliably keeps alive) pages
   // that are playing a media element; see the "media anchor" section.
   const USE_ANCHOR =
@@ -42,6 +47,7 @@
   let suspendTimer = null; // pending "release the audio hardware" after a stop
   let stallTimer = null;
   let stalled = false; // tracks are on, but the system has paused the audio
+  let pressResumes = false; // the current press began while stalled
 
   const wanted = new Set(); // tracks the user has switched on — "the mix"
   const active = new Map(); // type -> { source, env, level, rms, ... } sounding now
@@ -59,8 +65,7 @@
   const babbleToggleLabel = document.querySelector(".toggle");
   const timerSelect = document.getElementById("timer");
   const timerDisplay = document.getElementById("timer-remaining");
-  const hint = document.getElementById("hint");
-  const defaultHint = hint.textContent;
+  const notice = document.getElementById("notice");
 
   // Sliders hold a POSITION; the gain is its square. Loudness follows the
   // logarithm of gain, so a slider wired straight to gain spends its whole top
@@ -99,7 +104,7 @@
     button.addEventListener("click", () => {
       // While the system has the audio paused, a tap on a lit card means
       // "carry on", not "switch this one off".
-      if (stalled && wanted.has(type)) {
+      if ((stalled || pressResumes) && wanted.has(type)) {
         tryResume();
         return;
       }
@@ -193,7 +198,10 @@
     }
 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new AudioCtx();
+    // "playback" asks for larger buffers than the default "interactive": nothing
+    // here needs a split-second response, and in exchange the audio is less
+    // likely to underrun (pop) and the processor wakes up less often.
+    audioCtx = new AudioCtx({ latencyHint: "playback" });
     masterGain = audioCtx.createGain();
     masterGain.gain.value = sliderToGain(parseFloat(volumeSlider.value));
     sleepGain = audioCtx.createGain();
@@ -379,7 +387,7 @@
     } catch (err) {
       /* ignore */
     }
-    setTimeout(() => teardown(node), fadeSec * 1000 + 50);
+    setTimeout(() => teardown(node), fadeSec * 1000 + TEARDOWN_MARGIN_MS);
   }
 
   // --- The mix -------------------------------------------------------------
@@ -491,7 +499,7 @@
   }
 
   playButton.addEventListener("click", () => {
-    if (stalled) {
+    if (stalled || pressResumes) {
       tryResume();
       return;
     }
@@ -534,7 +542,7 @@
     if (now === stalled) return;
     stalled = now;
     document.body.classList.toggle("is-stalled", stalled);
-    hint.textContent = stalled ? HINT_STALLED : defaultHint;
+    notice.textContent = stalled ? NOTICE_STALLED : "";
     updateMediaSession();
   }
 
@@ -544,8 +552,17 @@
     startAnchor();
   }
 
-  document.addEventListener("pointerdown", tryResume, true);
-  document.addEventListener("keydown", tryResume, true);
+  // A press resumes the audio as it goes DOWN, so by the time a slow one is
+  // released and becomes a click, nothing is stalled any more. Remember how the
+  // press began, or that click would switch off the sound it just brought back.
+  function onPress(e) {
+    if (e.repeat) return; // a held key is still the same press
+    pressResumes = stalled;
+    tryResume();
+  }
+
+  document.addEventListener("pointerdown", onPress, true);
+  document.addEventListener("keydown", onPress, true);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
     // With the media anchor, another app may legitimately hold the audio; then

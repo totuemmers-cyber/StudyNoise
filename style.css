@@ -12,14 +12,16 @@
   box-sizing: border-box;
 }
 
-html,
-body {
+html {
   height: 100%;
+  scroll-padding-bottom: 7rem; /* keep a focused card clear of the dock */
 }
 
 body {
   margin: 0;
+  min-height: 100%;
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* never wider than the screen */
   place-items: center;
   padding: 2rem 1rem;
   color: var(--text);
@@ -61,7 +63,8 @@ body::before {
 }
 
 .app {
-  width: min(94vw, 540px);
+  width: 100%;
+  max-width: 540px;
   padding: 2.4rem 2rem 2rem;
   text-align: center;
   border-radius: 28px;
@@ -209,6 +212,12 @@ h1 {
   color: var(--muted);
 }
 
+.desc-note {
+  display: block;
+  margin-top: 0.15rem;
+  opacity: 0.75;
+}
+
 /* The level slider sits over the description's slot, so a card keeps its size
    when it starts playing. Tall enough to grab with a thumb. */
 .level {
@@ -303,6 +312,35 @@ h1 {
   font-weight: 600;
   letter-spacing: 0.02em;
   text-transform: uppercase;
+}
+
+/* Play/pause and volume stay within reach while the page is scrolled: the page
+   is several screens tall on a phone. Sticky rather than fixed, so the bar
+   settles into its place in the card at the end. Nearly opaque, because the
+   track cards scroll underneath it. */
+.dock {
+  position: sticky;
+  bottom: 0.75rem;
+  z-index: 1;
+  margin-top: 2rem;
+  border-radius: 16px;
+  background: rgba(24, 24, 36, 0.96);
+  box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.7);
+}
+
+.dock .controls {
+  margin-top: 0;
+}
+
+/* Empty, and taking no room, unless the system has paused the audio. */
+.notice {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #e8c06a;
+}
+
+.is-stalled .notice {
+  padding: 0.7rem 1rem 0.6rem;
 }
 
 /* Play / pause for the whole mix. */
@@ -403,6 +441,7 @@ h1 {
 
 #volume {
   flex: 1;
+  min-width: 0; /* or its default width pushes it out of the bar on a phone */
   height: 6px;
   appearance: none;
   -webkit-appearance: none;
@@ -516,13 +555,24 @@ h1 {
 }
 
 /* The system has paused the audio under a mix that is still switched on:
-   stop the cards pulsing as if they were sounding, and flag the notice. */
+   stop the cards pulsing as if they were sounding. */
 .is-stalled .noise.playing .swatch {
   animation-play-state: paused;
 }
 
-.is-stalled .hint {
-  color: #e8c06a;
+/* Nobody has touched the page for a while: hold all decorative motion still, so
+   the device isn't redrawing the page for hours on end (see stars.js). */
+.is-resting::before,
+.is-resting .noise.playing .swatch,
+.is-resting .toggle input:checked {
+  animation-play-state: paused;
+}
+
+/* Phones: spend less of the narrow screen on padding. */
+@media (max-width: 480px) {
+  .app {
+    padding: 2rem 1.1rem 1.4rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

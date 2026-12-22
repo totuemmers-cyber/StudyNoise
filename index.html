@@ -73,7 +73,7 @@
           title="An ultra-deep rumble. Needs headphones or full-range speakers — phone and laptop speakers can barely reproduce it.">
           <span class="swatch"></span>
           <span class="label">Black</span>
-          <span class="desc">Ultra-deep rumble</span>
+          <span class="desc">Ultra-deep rumble <span class="desc-note">Best on headphones</span></span>
         </button>
       </div>
       <div class="noise" data-type="velvet">
@@ -129,18 +129,22 @@
           title="Low-frequency masker (~40–200 Hz) tuned to cover traffic, footsteps and HVAC thumps. Needs headphones or full-range speakers — phone and laptop speakers can barely reproduce it.">
           <span class="swatch"></span>
           <span class="label">Rumble Masking</span>
-          <span class="desc">Covers traffic &amp; thumps</span>
+          <span class="desc">Covers traffic &amp; thumps <span class="desc-note">Best on headphones</span></span>
         </button>
       </div>
     </div>
 
-    <div class="controls">
-      <button id="playpause" class="transport" type="button" aria-label="Play" disabled>
-        <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
-        <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.5" height="14" rx="1.2"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.2"/></svg>
-      </button>
-      <label for="volume">Volume</label>
-      <input type="range" id="volume" min="0" max="1" step="0.01" value="0.63" />
+    <!-- Sticks to the bottom of the screen while the page is scrolled. -->
+    <div class="dock">
+      <p class="notice" id="notice" role="status"></p>
+      <div class="controls">
+        <button id="playpause" class="transport" type="button" aria-label="Play" disabled>
+          <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>
+          <svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.5" height="14" rx="1.2"/><rect x="13.5" y="5" width="4.5" height="14" rx="1.2"/></svg>
+        </button>
+        <label for="volume">Volume</label>
+        <input type="range" id="volume" min="0" max="1" step="0.01" value="0.63" />
+      </div>
     </div>
 
     <div class="controls timer-row">
@@ -161,7 +165,7 @@
       <span>Café babble <span class="toggle-note">(Speech Masking)</span></span>
     </label>
 
-    <p class="hint" id="hint" aria-live="polite">Tap sounds to layer them — each gets its own level.</p>
+    <p class="hint" id="hint">Tap sounds to layer them — each gets its own level.</p>
   </main>
 
   <script src="noise-dsp.js"></script>
